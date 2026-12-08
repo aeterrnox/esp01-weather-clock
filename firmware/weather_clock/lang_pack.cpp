@@ -14,12 +14,12 @@ struct LangPackHeader {
   uint32_t checksum;
 };
 
-static const char oledDefaultsPacked[] PROGMEM =
+static constexpr char oledDefaultsPacked[] PROGMEM =
   "Вс\0Пн\0Вт\0Ср\0Чт\0Пт\0Сб\0"
   "С\0СВ\0В\0ЮВ\0Ю\0ЮЗ\0З\0СЗ\0"
   "Низкий\0Умеренный\0Высокий\0Очень выс.\0Экстрем.\0"
   "Хорошо\0Нормально\0Умеренно\0Плохо\0Очень плохо\0Опасно\0"
-  "Новолуние\0Раст. серп\01-я четв.\0Раст. луна\0Полнолуние\0Убыв. луна\03-я четв.\0Убыв. серп\0"
+  "Новолуние\0Раст. серп\0" "1-я четв.\0Раст. луна\0Полнолуние\0Убыв. луна\0" "3-я четв.\0Убыв. серп\0"
   "Синхр. NTP...\0Нет Wi-Fi\0Нет данных\0Нет погоды\0Погода недоступна\0"
   "Нет данных о солнце\0Нет данных\0Восход\0Закат\0День\0До восх.\0До зак.\0"
   "ч\0м\0УФ макс. сегодня\0УФ макс.\0Нет прогноза\0Завтра\0"
@@ -29,6 +29,14 @@ static const char oledDefaultsPacked[] PROGMEM =
   "Фаза Луны\0Воздух (AQI)\0Воздух\0мкг/м3\0"
   "Обновление\0Повтор ч/з\0сек\0мин\0Погодные часы\0Соединение\0Готово\0"
   "Сброс WiFi\0Настройка\0Пароль:\0Подкл. к Wi-Fi\0PIN обновл./сброса\0Показан на 30 сек.\0";
+
+template <size_t N>
+static constexpr size_t countPackedStrings(const char (&s)[N]) {
+  size_t c = 0;
+  for (size_t i = 0; i + 1 < N; ++i) if (s[i] == '\0') ++c;
+  return c;
+}
+static_assert(countPackedStrings(oledDefaultsPacked) == OLED_STR_COUNT, "oledDefaultsPacked count mismatch");
 
 alignas(4) static char oledBuf[LANG_OLED_MAX];
 static const char* oledPtr[OLED_STR_COUNT];
