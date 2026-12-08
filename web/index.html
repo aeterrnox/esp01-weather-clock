@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Погодные часы</title>
+  <style>/* INLINE_CSS */</style>
+</head>
+<body>
+  <a class="skip" href="#main">Перейти к содержимому</a>
+  <header class="header shell">
+    <a class="brand" href="/" aria-label="Погодные часы — главная"><span class="brand-mark" aria-hidden="true">◷</span><span>Погодные часы<small><span id="device-name">TJ-56-654</span><span id="firmware-version">ESP8266</span></small></span></a>
+    <nav aria-label="Основная навигация"><a href="/" data-page="clock">Часы</a><a href="/config" data-page="settings">Настройки</a><a href="/update" data-page="update">Обновление</a></nav>
+    <p id="connection" class="connection" role="status">Подключение…</p>
+  </header>
+  <main id="main" class="shell">
+    <section id="clock-page" hidden aria-labelledby="clock-title">
+      <div class="page-heading"><h1 id="clock-title">Состояние устройства</h1><div class="actions"><a href="/config">Настройки</a><button id="refresh" class="secondary">Обновить</button></div></div>
+      <div class="dashboard">
+        <div class="clock-face" aria-label="Показания часов">
+          <div class="clock-top"><span>Местное время</span><span id="sync-status">Ожидание времени</span></div>
+          <div class="clock-digits"><span id="clock-time">--:--</span><span class="clock-seconds" id="clock-seconds">--</span></div>
+          <div class="clock-bottom"><span id="clock-date">Ожидание синхронизации</span><span id="clock-period"></span></div>
+        </div>
+        <div class="weather-panel">
+          <div class="weather-location"><h2 id="weather-city">Ваш город</h2><span id="weather-symbol" aria-hidden="true">☁</span></div>
+          <div class="weather-reading"><div class="temperature"><span id="weather-temp">—</span><span id="weather-unit">°C</span></div><div><p id="weather-description">Ожидание погоды</p><p id="weather-freshness" class="muted"></p></div></div>
+          <dl class="almanac"><div><dt>Ветер</dt><dd id="weather-wind">—</dd></div><div><dt>Восход</dt><dd id="sunrise">—</dd></div><div><dt>Закат</dt><dd id="sunset">—</dd></div></dl>
+        </div>
+      </div>
+      <p id="uv-summary" class="clock-note" role="status">Дневной пик УФ · ожидание прогноза</p>
+      <p class="clock-note" role="status"><span id="pressure-summary">Давление · ожидание данных</span><svg id="pressure-chart" width="84" height="22" viewBox="0 0 84 22" aria-hidden="true" hidden></svg></p>
+      <p id="aqi-moon-summary" class="clock-note" role="status">Воздух и Луна · ожидание данных</p>
+      <p class="clock-note"><span id="display-note">Дисплей активен</span><a href="/config#display-settings">Настройки дисплея</a></p>
+      <div class="screen-controls actions"><label for="active-screen">Экран OLED</label><select id="active-screen" aria-label="Экран OLED"><option value="0">Время</option><option value="1">Погода</option><option value="2">Восход / закат</option><option value="3">Комфорт на улице</option><option value="4">Вероятность дождя</option><option value="5">Прогноз по дням</option><option value="6">Ветер</option><option value="7">Внешняя карточка</option><option value="8">Дневной пик УФ</option><option value="9">Давление</option><option value="10">Фаза Луны</option><option value="11">Качество воздуха</option></select><button type="button" class="secondary" id="screen-hold">Удержать</button><button type="button" class="secondary" id="screen-next">Следующий экран</button><span id="screen-result" role="status"></span></div>
+      <p class="help">Недоступные экраны отключены в <a href="/config">Настройках</a> или ждут данных.</p>
+      <details class="forecast-panel"><summary>Прогноз и подробности</summary><p id="weather-extra"></p><div class="forecast-tables"><table><caption>Почасовая вероятность осадков</caption><thead><tr><th>Час до</th><th>Температура</th><th>Вероятность</th></tr></thead><tbody id="hourly-forecast"></tbody></table><table><caption>Прогноз по дням</caption><thead><tr><th>Дата</th><th>Мин / макс</th><th>УФ макс.</th></tr></thead><tbody id="daily-forecast"></tbody></table></div><p id="external-card"></p><p class="help">Оценка по модели Open-Meteo. Нет данных — «—».</p></details>
+      <dl class="device-details vitals"><div><dt>IP-адрес</dt><dd id="device-ip">—</dd></div><div><dt>Сигнал Wi-Fi</dt><dd id="device-rssi">—</dd></div><div><dt>Время работы</dt><dd id="device-uptime">—</dd></div><div><dt>Свободная память</dt><dd id="device-memory">—</dd></div></dl>
+      <details class="diagnostics" id="diagnostics"><summary>Сведения об устройстве и диагностика</summary><dl class="device-details"><div><dt>Синхронизация NTP</dt><dd id="ntp-details">—</dd></div><div><dt>Шлюз / DNS</dt><dd id="network-details">—</dd></div><div class="wide"><dt>Последняя ошибка</dt><dd id="last-error">—</dd></div></dl><div class="actions"><button id="test-display" class="secondary">Тест дисплея</button><button id="test-ntp" class="secondary">Синхр. время</button><button id="scan-i2c" class="secondary">Скан I²C</button><button type="button" id="download-diagnostics" class="secondary">Скачать отчёт</button></div><p id="diagnostic-result" role="status"></p></details>
+    </section>
+
+    <section id="settings-page" hidden aria-labelledby="settings-title">
+      <div class="page-heading"><h1 id="settings-title">Настройки</h1><div class="actions"><button type="button" class="secondary" id="import-settings">Импорт JSON</button><a href="/api/config" download="clock-config.json">Экспорт JSON</a><input type="file" id="import-file" accept=".json,application/json" hidden></div></div>
+      <form id="settings-form">
+        <fieldset disabled id="settings-fields">
+          <legend class="sr-only">Настройка часов</legend>
+          <section class="settings-section" id="display-settings" aria-labelledby="display-title">
+            <h2 id="display-title">Дисплей</h2>
+            <div class="form-row"><label for="screen-preset">Пресет экранов</label><select id="screen-preset"><option value="custom">Свой</option><option value="clock">Только часы</option><option value="glance">Часы + погода и УФ</option><option value="weather">Подробная погода</option></select></div>
+            <p class="help">Пресет задаёт набор экранов; затем его можно изменить и сохранить.</p>
+            <div class="form-row"><label for="brightness">Яркость</label><div class="range-control"><input id="brightness" type="range" name="brightness" min="0" max="7" step="1" value="4"><output id="brightness-value" for="brightness">4 / 7</output></div></div>
+            <div class="form-row"><label for="orientation">Ориентация</label><select id="orientation" name="display_orientation"><option value="0">0°</option><option value="1">90°</option><option value="2">180° (по умолч.)</option><option value="3">270°</option></select></div>
+            <div class="form-row"><label for="screen-interval">Интервал экранов</label><div class="input-unit"><input id="screen-interval" type="number" name="display_rotation_sec" min="1" max="60" required><span>сек</span></div></div>
+            <div class="form-row"><span id="screens-label">Экраны</span><div class="checks" role="group" aria-labelledby="screens-label"><label class="check"><input type="checkbox" name="show_weather">Погода</label><label class="check"><input type="checkbox" name="show_sunrise_sunset">Восход / закат</label><label class="check"><input type="checkbox" name="show_pressure">Давление</label><label class="check"><input type="checkbox" name="show_moon">Луна</label><label class="check"><input type="checkbox" name="show_aqi">Воздух (AQI)</label></div></div>
+            <div class="form-row"><span id="night-label">Ночной режим</span><label class="check"><input type="checkbox" name="night_enabled" aria-labelledby="night-label night-enable-text"><span id="night-enable-text">По расписанию</span></label></div>
+            <div class="form-row"><span id="schedule-label">Выкл. / вкл.</span><div class="time-window" role="group" aria-labelledby="schedule-label"><input type="time" name="night_start" aria-label="Начало ночного режима" value="23:00" required><span aria-hidden="true">–</span><input type="time" name="night_end" aria-label="Окончание ночного режима" value="07:00" required></div></div>
+            <p class="help">Местное время. Одинаковое время отключает расписание. Яркость 0 оставляет экран видимым.</p>
+          </section>
+          <section class="settings-section" aria-labelledby="time-title">
+            <h2 id="time-title">Время и NTP</h2>
+            <div class="form-row"><label for="timezone">Часовой пояс (UTC)</label><select name="timezone_offset" id="timezone"></select></div>
+            <div class="form-row"><label for="clock-format">Формат</label><select id="clock-format" name="hour_format_24"><option value="true">24 часа</option><option value="false">12 часов</option></select></div>
+            <div class="form-row"><span id="dst-label">Летнее время</span><label class="check"><input type="checkbox" name="dst_enabled" aria-labelledby="dst-label dst-rule"><span id="dst-rule">Автоматически (ЕС)</span></label></div>
+            <div class="form-row"><label for="ntp-server">Сервер NTP</label><input id="ntp-server" name="ntp_server" maxlength="63" required spellcheck="false"></div>
+            <div class="form-row"><label for="ntp-interval">Интервал синхр.</label><div class="input-unit"><input id="ntp-interval" type="number" name="ntp_interval" min="60" max="86400" required><span>сек</span></div></div>
+            <p class="help">Смена NTP-сервера перезагрузит часы.</p>
+          </section>
+          <section class="settings-section" aria-labelledby="weather-title">
+            <h2 id="weather-title">Погода</h2>
+            <div class="form-row"><span id="weather-enable-label">Загружать погоду</span><label class="check"><input type="checkbox" name="weather_enabled" aria-labelledby="weather-enable-label weather-provider"><span id="weather-provider">Open-Meteo</span></label></div>
+            <div class="form-row"><label for="city">Название города</label><input id="city" name="city_name" maxlength="31" autocomplete="address-level2" aria-describedby="city-help"></div>
+            <div class="form-row"><label for="latitude">Широта</label><input id="latitude" type="number" name="latitude" min="-90" max="90" step="any" required></div>
+            <div class="form-row"><label for="longitude">Долгота</label><input id="longitude" type="number" name="longitude" min="-180" max="180" step="any" required></div>
+            <div class="form-row"><label for="weather-interval">Интервал обновл.</label><div class="input-unit"><input id="weather-interval" type="number" name="weather_interval" min="60" max="86400" required><span>сек</span></div></div>
+            <p class="help" id="city-help">Название города: <span id="city-bytes">0</span>/31 байт UTF-8. Длинные названия переносятся на OLED.</p>
+            <details class="city-search"><summary>Найти город</summary><div class="actions"><label class="sr-only" for="city-query">Поиск города</label><input id="city-query" maxlength="120" placeholder="Город, страна"><button type="button" class="secondary" id="city-search">Найти</button></div><div id="city-results" class="city-results"></div><p id="city-search-result" class="help" role="status">Поиск использует Open-Meteo / GeoNames из браузера. Часовой пояс UTC проверьте отдельно.</p></details>
+          </section>
+          <section class="settings-section" aria-labelledby="network-title">
+            <h2 id="network-title">Подключение</h2>
+            <div class="form-row"><label for="ssid">Сеть Wi-Fi (SSID)</label><input id="ssid" name="ssid" maxlength="31" autocomplete="off"></div>
+            <div class="form-row"><label for="hostname">Имя хоста</label><input id="hostname" name="hostname" maxlength="31" required spellcheck="false"></div>
+            <div class="form-row"><label for="wifi-password">Новый пароль</label><input id="wifi-password" type="password" name="password" maxlength="63" autocomplete="new-password" placeholder="Пусто = оставить текущий"></div>
+            <div class="form-row"><span id="open-network-label">Открытая сеть</span><label class="check"><input type="checkbox" name="clear_password" aria-labelledby="open-network-label clear-password-label"><span id="clear-password-label">Очистить сохранённый пароль</span></label></div>
+            <p class="help">Изменение сети перезагрузит часы. Сохранённые пароли никогда не отображаются.</p>
+          </section>
+          <details class="extra-settings"><summary>Доп. настройки дисплея и интеграции</summary><div class="extra-grid">
+            <section class="settings-section"><h2>Содержимое экранов</h2><label class="check"><input type="checkbox" name="clock_weather">Время и погода на одном экране</label><label class="check"><input type="checkbox" name="show_comfort">Комфорт на улице</label><label class="check"><input type="checkbox" name="show_rain">Почасовая вероятность дождя</label><label class="check"><input type="checkbox" name="show_daily">Прогноз по дням и УФ</label><label class="check"><input type="checkbox" name="show_wind">Ветер</label><label class="check"><input type="checkbox" name="show_uv">Дневной пик УФ</label><label class="check"><input type="checkbox" name="sun_countdown">Время до восхода / заката</label><label class="check"><input type="checkbox" name="dissolve">Плавные переходы (растворение)</label></section>
+            <section class="settings-section"><h2>Длительность экранов</h2><div id="screen-durations"></div><p class="help">0 — использовать общий интервал. Экраны без данных пропускаются.</p></section>
+            <section class="settings-section"><h2>Единицы и ночной экран</h2><div class="form-row"><label for="temperature-unit">Температура</label><select id="temperature-unit" name="temperature_unit"><option value="0">°C</option><option value="1">°F</option></select></div><div class="form-row"><label for="wind-unit">Ветер</label><select id="wind-unit" name="wind_unit"><option value="0">км/ч</option><option value="1">м/с</option><option value="2">миль/ч</option></select></div><div class="form-row"><label for="night-action">Действие ночью</label><select id="night-action" name="night_action"><option value="0">Выключать дисплей</option><option value="1">Приглушать яркость</option></select></div><div class="form-row"><label for="night-brightness">Ночная яркость</label><input id="night-brightness" name="night_brightness" type="number" min="0" max="7" value="0" required></div></section>
+            <section class="settings-section"><h2>Home Assistant</h2><label class="check"><input type="checkbox" name="external_enabled">Разрешить внешние карточки</label><p class="help">Одна карточка с автоистечением. API всегда в °C и км/ч.</p><a href="https://github.com/petrochen/esp8266-weather-clock-opensource/blob/v1.11.0/docs/HOME_ASSISTANT.md" target="_blank" rel="noopener">Документация</a></section>
+          </div></details>
+        </fieldset>
+        <div class="save-bar"><p id="settings-result" role="status">Загрузка настроек…</p><div class="actions"><button type="button" id="discard-settings" class="secondary" disabled>Отменить</button><button type="submit" id="save-settings" disabled>Сохранить настройки</button></div></div>
+      </form>
+      <details class="maintenance" id="lang-panel"><summary>Свой язык (веб + OLED) <span id="lang-name" class="muted" data-i18n-skip>Русский</span></summary><div class="actions"><button type="button" class="secondary" id="lang-template">Скачать шаблон (.json)</button><button type="button" class="secondary" id="lang-upload">Загрузить перевод (.json)</button><button type="button" class="secondary" id="lang-reset">Сбросить на русский</button><input type="file" id="lang-file" accept=".json,application/json" hidden></div><p class="help">Скачайте шаблон, переведите «oled» и «web», загрузите JSON. Хранится во Flash (до 24 КБ), работает офлайн.</p><p id="lang-result" role="status"></p></details>
+      <details class="maintenance"><summary>Перезагрузка и сброс <span class="muted">Требуется PIN</span></summary><div class="actions"><button type="button" class="secondary" data-maintenance="reboot">Перезагрузить часы</button><button type="button" class="danger" data-maintenance="eeprom-clear">Сбросить все настройки</button></div><p id="maintenance-result" role="status"></p></details>
+    </section>
+
+    <section id="update-page" hidden aria-labelledby="update-title">
+      <div class="page-heading"><h1 id="update-title">Обновление прошивки</h1></div>
+      <div class="update-layout"><form id="update-form" class="update-form">
+        <div class="form-row"><label for="update-source">Источник</label><select id="update-source"><option value="github">Релиз с GitHub</option><option value="file">Локальный файл</option></select></div>
+        <div id="release-options"><div class="form-row"><label for="release-channel">Показать релизы</label><div class="pin-controls"><select id="release-channel" style="width:auto"><option value="all">Все</option><option value="stable">Стабильные</option><option value="beta">Бета</option></select><button type="button" class="secondary" id="check-release">Обновить</button></div></div>
+        <div class="form-row"><label for="release-version">Версия</label><select id="release-version" disabled></select></div><p id="release-result" class="help" role="status">Проверка обновлений…</p><p id="release-impact" class="help" role="status"></p><label id="release-confirm-row" class="check" hidden><input id="release-confirm" type="checkbox">Я понимаю и подтверждаю смену версии.</label><p class="help"><a id="release-notes" target="_blank" rel="noopener noreferrer" hidden>Список изменений</a><span id="catalog-date"></span></p></div>
+        <div id="local-options" hidden><div class="form-row upload-row"><label for="firmware-file">Файл прошивки</label><div><input type="file" id="firmware-file" accept=".bin,.bin.gz"><p id="file-info" class="help">Выберите образ .bin или .bin.gz.</p></div></div>
+        <details class="advanced"><summary>Дополнительно: образ файловой системы</summary><p class="help">Веб-интерфейс встроен в прошивку. Выбирайте «Файловая система» только для отдельного образа ФС.</p><div class="form-row"><label for="image-type">Тип образа</label><select id="image-type"><option value="firmware">Прошивка</option><option value="filesystem">Файловая система</option></select></div></details></div>
+        <div class="form-row"><label for="update-pin">PIN обслуживания</label><div class="pin-controls"><input class="pin-input" id="update-pin" type="password" inputmode="numeric" pattern="[0-9]{3}-?[0-9]{3}" maxlength="7" placeholder="•••-•••" autocomplete="off" required><button type="button" class="secondary" data-show-pin>Показать PIN на часах</button><p class="pin-result help" role="status"></p></div></div>
+        <div class="upload-actions"><button type="submit" id="upload-button" disabled>Установить и перезагрузить</button><progress id="upload-progress" max="100" value="0" hidden aria-label="Ход загрузки прошивки"></progress><p id="upload-result" role="status">Выберите релиз, затем введите PIN.</p></div>
+      </form><aside class="update-aside"><h2>Целевое устройство</h2><dl><div><dt>Модуль</dt><dd>ESP-01S / ESP8285</dd></div><div><dt>Память Flash</dt><dd>1MB / 64KB FS</dd></div><div><dt>Режим / CPU</dt><dd>DOUT / 80MHz</dd></div></dl><p>Не отключайте питание во время обновления.</p></aside></div>
+    </section>
+  </main>
+  <footer class="shell footer"><span>TJ-56-654</span><a href="/api/status">Статус JSON</a><a href="/debug">Диагностика</a></footer>
+  <dialog id="pin-dialog"><form id="maintenance-form"><h2 id="maintenance-title">Перезагрузить часы</h2><p id="maintenance-description"></p><button type="button" class="secondary" data-show-pin>Показать PIN на часах</button><p class="pin-result" role="status"></p><label for="maintenance-pin">Шестизначный PIN</label><input id="maintenance-pin" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]{3}-?[0-9]{3}" maxlength="7" autocomplete="off" required><p id="dialog-result" role="status"></p><div class="dialog-actions"><button type="button" class="secondary" id="cancel-maintenance">Отмена</button><button type="submit" id="confirm-maintenance">Подтвердить перезагрузку</button></div></form></dialog>
+  <dialog id="import-dialog"><h2>Проверка импортируемых настроек</h2><p>Эти изменения заполнят форму. Проверьте их и нажмите «Сохранить настройки». Пароли и PIN не импортируются. Изменение сети может перезагрузить часы.</p><pre id="import-preview"></pre><div class="dialog-actions"><button type="button" class="secondary" id="cancel-import">Отмена</button><button type="button" id="apply-import">Заполнить форму</button></div></dialog>
+  <noscript><p class="shell">Включите JavaScript для настройки часов. Сами часы продолжают работать.</p></noscript>
+  <script>/* INLINE_JS */</script>
+</body>
+</html>

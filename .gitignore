@@ -1,0 +1,40 @@
+# Arduino build artifacts
+build/
+.pio/
+*.bin
+!releases/*.bin
+!releases/*.bin.gz
+*.elf
+*.map
+
+# Backup files
+*.bak
+*.bak2
+*~
+
+# macOS
+.DS_Store
+._*
+
+# IDE files
+.vscode/
+.idea/
+*.sublime-*
+
+# Temporary files
+*.tmp
+*.log
+
+# Secrets (in case someone accidentally commits credentials)
+secrets.h
+config_local.h
+
+# Internal backlogs (not for public repo)
+BACKLOG_*.md
+
+# Python test caches
+__pycache__/
+*.pyc
+node_modules/
+.venv/
+.ruff_cache/
