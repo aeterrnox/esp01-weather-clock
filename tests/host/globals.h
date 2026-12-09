@@ -62,6 +62,7 @@ inline Config config;
 inline WeatherData weather;
 inline SunTimes sunTimes;
 inline FeatureSettings featureSettings;
+inline IqairSettings iqairSettings;
 inline ForecastData forecast;
 inline ExternalCard externalCard;
 inline bool displayPaused = false;
