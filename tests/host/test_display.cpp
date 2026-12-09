@@ -18,6 +18,7 @@ struct DisplayMock {
   void setTextWrap(bool){}
   void cp437(bool){}
   void fillRect(int,int,int,int,int){}
+  void drawRect(int,int,int,int,int){}
   void drawPixel(int,int,int){}
   void drawLine(int,int,int,int,int){}
   void drawFastVLine(int,int,int,int){}
