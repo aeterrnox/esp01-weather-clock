@@ -263,6 +263,7 @@ void ICACHE_FLASH_ATTR fetchWeatherAsync() {
   if (length < 0 || size_t(length) >= sizeof(url)) { weatherFailed(F("Weather URL")); return; }
 
   weatherStarted = true;
+  aqiPending = false;
   lastWeatherUpdate = millis();
   weatherRetry.consume();
   startWeatherRequest(url, false);
