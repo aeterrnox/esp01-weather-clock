@@ -38,11 +38,11 @@ static bool copyField(JsonObjectConst values, const char* key, char* out, size_t
 }
 
 bool updateSettings(Config& target, JsonObjectConst values, const char*& error) {
-  if (values.isNull()) { error = "Expected a JSON object"; return false; }
+  if (values.isNull()) { error = "Bad JSON"; return false; }
   Config next = target;
 #define TEXT_FIELD(key, field, empty) \
   if (!values[key].isUnbound() && !copyField(values, key, next.field, sizeof(next.field), empty)) { \
-    error = "Invalid " key; return false; }
+    error = "Bad " key; return false; }
   TEXT_FIELD("ssid", ssid, false)
   TEXT_FIELD("hostname", hostname, false)
   TEXT_FIELD("ntp_server", ntp_server, false)
@@ -184,7 +184,7 @@ bool ICACHE_FLASH_ATTR updateFeatureSettings(FeatureSettings& target, JsonObject
     if (values[screenKeys[i]].isUnbound()) continue;
     double number;
     if (!readNumber(values[screenKeys[i]], number) || floor(number) != number || number < 0 || number > 120) {
-      error = "Screen duration must be 0..120 seconds"; return false;
+      error = "Bad duration"; return false;
     }
     next.seconds[i] = number;
   }
@@ -194,12 +194,12 @@ bool ICACHE_FLASH_ATTR updateFeatureSettings(FeatureSettings& target, JsonObject
     if (field.maximum) {
       double number;
       if (!readNumber(value, number) || floor(number) != number || number < 0 || number > field.maximum) {
-        error = "Invalid display option"; return false;
+        error = "Bad option"; return false;
       }
       next.*(field.member) = number;
     } else {
       bool flag;
-      if (!readBool(value, flag)) { error = "Expected a display option boolean"; return false; }
+      if (!readBool(value, flag)) { error = "Bad bool"; return false; }
       next.*(field.member) = flag;
     }
   }
@@ -215,17 +215,31 @@ void ICACHE_FLASH_ATTR exportFeatureSettings(const FeatureSettings& source, Json
   }
 }
 
+bool updateIqairSettings(IqairSettings& target, JsonObjectConst values, const char*& error) {
+  if (values["iqair_key"].isUnbound()) return true;
+  IqairSettings next = target;
+  if (!values["iqair_key"].isUnbound() && !copyField(values, "iqair_key", next.api_key, sizeof(next.api_key), true)) {
+    error = "Bad key"; return false;
+  }
+  target = next;
+  return true;
+}
+
+void exportIqairSettings(const IqairSettings& source, JsonDocument& doc) {
+  doc["iqair_key"] = source.api_key;
+}
+
 bool ICACHE_FLASH_ATTR updateExternalCard(ExternalCard& target, JsonObjectConst values, uint32_t now, const char*& error) {
   ExternalCard next;
   double ttl;
   if (!readNumber(values["ttl"], ttl) || floor(ttl) != ttl || ttl < 0 || ttl > 3600) {
-    error = "TTL must be 0..3600 seconds"; return false;
+    error = "Bad TTL"; return false;
   }
   if (ttl == 0) { target = next; return true; }
   if (ttl < 5 || !copyField(values, "title", next.title, sizeof(next.title), false) ||
       !copyField(values, "value", next.value, sizeof(next.value), false) ||
       (!values["unit"].isUnbound() && !copyField(values, "unit", next.unit, sizeof(next.unit), true))) {
-    error = "Use title <=31 bytes, value <=15, unit <=11 and TTL >=5"; return false;
+    error = "Bad card fields"; return false;
   }
   next.received = now;
   next.ttl = uint32_t(ttl) * 1000;

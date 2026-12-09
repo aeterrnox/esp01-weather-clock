@@ -32,6 +32,19 @@ static void ICACHE_FLASH_ATTR weatherFailed(const String& message) {
   invalidateDisplay();
 }
 
+static float ICACHE_FLASH_ATTR usAqiToPm25(int aqi) {
+  static const uint16_t bp[7][2] = {
+    {0, 0}, {50, 90}, {100, 354}, {150, 554}, {200, 1254}, {300, 2254}, {500, 3254}
+  };
+  for (uint8_t i = 0; i < 6; ++i) {
+    if (aqi <= bp[i + 1][0]) {
+      float clo = bp[i][1] * 0.1f;
+      return clo + (aqi - bp[i][0]) * (bp[i + 1][1] * 0.1f - clo) / (bp[i + 1][0] - bp[i][0]);
+    }
+  }
+  return 325.4f;
+}
+
 static bool ICACHE_FLASH_ATTR readFloat(JsonVariantConst value, float low, float high, float& out) {
   if (!value.is<float>() || value.is<bool>()) return false;
   const float number = value.as<float>();
@@ -92,7 +105,7 @@ static bool ICACHE_FLASH_ATTR responseWithinBudget(AsyncHTTPRequest* request) {
     return true;
   weatherState = WEATHER_IDLE; // suppress synchronous abort callbacks
   request->abort();
-  weatherFailed(F("Weather response too large"));
+  weatherFailed(F("Weather >3KB"));
   return false;
 }
 
@@ -109,19 +122,28 @@ void ICACHE_FLASH_ATTR onWeatherResponse(void*, AsyncHTTPRequest* request, int r
   JsonDocument doc(&allocator);
   String payload = request->responseText();
   if (payload.length() > WEATHER_RESPONSE_LIMIT ||
-      deserializeJson(doc, payload.c_str(), DeserializationOption::NestingLimit(4))) {
-    weatherFailed(F("Weather: invalid JSON"));
+      deserializeJson(doc, payload.c_str(), DeserializationOption::NestingLimit(5))) {
+    weatherFailed(F("Weather JSON"));
     return;
   }
   JsonObject current = doc["current"];
   if (fetchingAQI) {
     fetchingAQI = false;
     weatherState = WEATHER_IDLE;
-    int aqi = readInt(current["european_aqi"], 0, 500, -1);
+    bool useIQ = iqairSettings.api_key[0] != '\0';
+    JsonObject poll = doc["data"]["current"]["pollution"];
+    int aqi = useIQ ? readInt(poll["aqius"], 0, 500, -1) : readInt(current["european_aqi"], 0, 500, -1);
     if (aqi >= 0) {
       weather.aqi = aqi;
-      weather.pm25 = -1.0f; readFloat(current["pm2_5"], 0, 2000, weather.pm25);
-      weather.pm10 = -1.0f; readFloat(current["pm10"], 0, 2000, weather.pm10);
+      weather.aqiIsUS = useIQ;
+      weather.pm25 = -1.0f;
+      weather.pm10 = -1.0f;
+      if (useIQ) {
+        if (!strcmp(poll["mainus"] | "", "p2")) weather.pm25 = usAqiToPm25(aqi);
+      } else {
+        readFloat(current["pm2_5"], 0, 2000, weather.pm25);
+        readFloat(current["pm10"], 0, 2000, weather.pm10);
+      }
       weather.aqiStale = false;
       invalidateDisplay();
     } else {
@@ -133,12 +155,12 @@ void ICACHE_FLASH_ATTR onWeatherResponse(void*, AsyncHTTPRequest* request, int r
   if (!readFloat(current["temperature_2m"], -100, 70, temperature) ||
       !readFloat(current["wind_speed_10m"], 0, 500, windspeed) ||
       !current["weather_code"].is<int>() || !readEpoch(current["time"])) {
-    weatherFailed(F("Weather: missing fields"));
+    weatherFailed(F("Weather fields"));
     return;
   }
   int codeValue = current["weather_code"];
   if (codeValue < 0 || codeValue > 99) {
-    weatherFailed(F("Weather: invalid values"));
+    weatherFailed(F("Weather values"));
     return;
   }
 
@@ -203,17 +225,21 @@ static void ICACHE_FLASH_ATTR startWeatherRequest(const char* url, bool isAQI) {
   });
   req.setTimeout(10);
   if (!req.open("GET", url) || !req.send()) {
-    if (weatherState == WEATHER_REQUESTING) weatherFailed(F("Weather: request failed"));
+    if (weatherState == WEATHER_REQUESTING) weatherFailed(F("Weather req"));
   }
 }
 
 static void ICACHE_FLASH_ATTR fetchAQIAsync() {
   if (!config.weather_enabled || WiFi.status() != WL_CONNECTED || weatherState != WEATHER_IDLE) return;
   char url[192];
-  int length = snprintf_P(url, sizeof(url),
-    PSTR("http://air-quality-api.open-meteo.com/v1/air-quality?latitude=%.6f&longitude=%.6f"
-         "&current=european_aqi,pm2_5,pm10&timeformat=unixtime"),
-    config.latitude, config.longitude);
+  int length = iqairSettings.api_key[0]
+    ? snprintf_P(url, sizeof(url),
+        PSTR("http://api.airvisual.com/v2/nearest_city?lat=%.6f&lon=%.6f&key=%s"),
+        config.latitude, config.longitude, iqairSettings.api_key)
+    : snprintf_P(url, sizeof(url),
+        PSTR("http://air-quality-api.open-meteo.com/v1/air-quality?latitude=%.6f&longitude=%.6f"
+             "&current=european_aqi,pm2_5,pm10&timeformat=unixtime"),
+        config.latitude, config.longitude);
   aqiPending = false;
   if (length > 0 && size_t(length) < sizeof(url)) startWeatherRequest(url, true);
 }
@@ -234,7 +260,7 @@ void ICACHE_FLASH_ATTR fetchWeatherAsync() {
                       "&timezone=auto&timeformat=unixtime&past_days=1&forecast_days=2"
                       "&past_hours=0&forecast_hours=6"),
                  config.latitude, config.longitude);
-  if (length < 0 || size_t(length) >= sizeof(url)) { weatherFailed(F("Weather URL too long")); return; }
+  if (length < 0 || size_t(length) >= sizeof(url)) { weatherFailed(F("Weather URL")); return; }
 
   weatherStarted = true;
   lastWeatherUpdate = millis();

@@ -219,7 +219,7 @@ static void ICACHE_FLASH_ATTR handlePostLangUpload() {
 static void ICACHE_FLASH_ATTR handlePostLangDone() {
   if (langUp.failed || (!langUp.webWritten && !langUp.oledWritten)) {
     langUpCleanup();
-    server.send(400, CT_TEXT, F("Ошибка загрузки пакета"));
+    server.send(400, CT_TEXT, F("Ошибка пакета"));
     return;
   }
   if (!langUp.sectorBuf) langUp.sectorBuf = static_cast<uint8_t*>(malloc(LANG_SECTOR_SIZE));
@@ -233,7 +233,7 @@ static void ICACHE_FLASH_ATTR handlePostLangDone() {
   if (langUp.oledWritten && langUp.oledTemp) memcpy(langUp.sectorBuf + sizeof(hdr), langUp.oledTemp, langUp.oledWritten);
   bool ok = writeLangSector(langFlashBase() / LANG_SECTOR_SIZE, langUp.sectorBuf);
   langUpCleanup();
-  if (!ok) { server.send(500, CT_TEXT, F("Ошибка Flash")); return; }
+  if (!ok) { server.send(500, CT_TEXT, F("Flash err")); return; }
   loadLanguagePack();
   invalidateDisplay();
   server.send(200, CT_JSON, F("{\"status\":\"ok\"}"));

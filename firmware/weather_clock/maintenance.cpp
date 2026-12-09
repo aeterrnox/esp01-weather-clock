@@ -71,11 +71,11 @@ const char* ICACHE_FLASH_ATTR authenticatedMaintenancePassword() {
 
 bool ICACHE_FLASH_ATTR requireMaintenanceAuth() {
   if (!credentialsReady) {
-    server.send(503, "text/plain; charset=utf-8", F("Данные обслуживания недоступны; перезагрузите часы."));
+    server.send(503, "text/plain; charset=utf-8", F("Перезагрузите часы."));
     return false;
   }
   if (authenticatedMaintenancePassword()) return true;
-  server.send(401, "application/json", F("{\"error\":\"Неверный PIN. Прочитайте 6 цифр на экране часов.\"}"));
+  server.send(401, "application/json", F("{\"error\":\"Неверный PIN\"}"));
   return false;
 }
 
@@ -95,7 +95,7 @@ void ICACHE_FLASH_ATTR showMaintenanceCode() {
 
 void ICACHE_FLASH_ATTR handleShowMaintenancePIN() {
   if (!credentialsReady) {
-    server.send(503, "text/plain; charset=utf-8", F("PIN обслуживания недоступен; перезагрузите часы."));
+    server.send(503, "text/plain; charset=utf-8", F("PIN недоступен; перезагрузите."));
     return;
   }
   // No login is needed to show the PIN physically. Never include it in HTTP.

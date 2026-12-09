@@ -54,7 +54,12 @@ static const char* ICACHE_FLASH_ATTR uvLevel(int index) {
 }
 
 static const char* ICACHE_FLASH_ATTR aqiLevel(int aqi) {
-  return oledStr(aqi < 20 ? OS_AQI_GOOD : aqi < 40 ? OS_AQI_FAIR : aqi < 60 ? OS_AQI_MOD : aqi < 80 ? OS_AQI_POOR : aqi < 100 ? OS_AQI_VPOOR : OS_AQI_HAZ);
+  static const uint16_t eu[5] = {20, 40, 60, 80, 100};
+  static const uint16_t us[5] = {51, 101, 151, 201, 301};
+  const uint16_t* t = weather.aqiIsUS ? us : eu;
+  uint8_t idx = 0;
+  while (idx < 5 && aqi >= t[idx]) ++idx;
+  return oledStr(OledStrId(OS_AQI_GOOD + idx));
 }
 
 static const char* ICACHE_FLASH_ATTR moonPhaseName(int phase1000) {
@@ -461,27 +466,19 @@ static void ICACHE_FLASH_ATTR displayExtra(uint8_t mode) {
       displayText(moonPhaseName(phase1000), 52, 12);
     }
   } else if (mode == AQI_SCREEN) {
-    char pm25[16], pm10[16];
-    if (weather.pm25 >= 0) snprintf(pm25, sizeof(pm25), "PM2.5:%d", int(weather.pm25 + 0.5f));
-    else strcpy(pm25, "PM2.5:--");
-    if (weather.pm10 >= 0) snprintf(pm10, sizeof(pm10), "PM10:%d", int(weather.pm10 + 0.5f));
-    else strcpy(pm10, "PM10:--");
     displayHeader(portrait ? OS_AQI_SHORT : OS_AQI_HDR, weather.aqiStale, portrait ? 16 : 14);
     snprintf(line, sizeof(line), "%d", weather.aqi);
-    uint8_t sz = weather.aqi >= 100 ? 2 : 3;
-    if (portrait) {
-      displayText(line, 18, 26, sz);
-      displayText(aqiLevel(weather.aqi), 46, 18);
-      displayText(pm25, 68, 10);
-      displayText(pm10, 80, 10);
-      displayFooter(oledStr(OS_UGM3));
-    } else {
-      drawDisplayCentered(line, 28, sz == 3 ? 21 : 25, sz);
-      drawDisplayCentered(pm25, 92, 20, 1);
-      drawDisplayCentered(pm10, 92, 31, 1);
-      drawDisplayCentered(oledStr(OS_UGM3), 92, 41, 1);
-      displayText(aqiLevel(weather.aqi), 52, 12);
-    }
+    int cx = portrait ? 32 : 64;
+    uint8_t sz = (portrait && weather.aqi >= 100) ? 2 : 3;
+    drawDisplayCentered(line, cx, portrait ? 26 : 15, sz);
+    int bw = portrait ? 52 : 104;
+    int bx = cx - bw / 2;
+    int by = portrait ? 62 : 42;
+    int maxAqi = weather.aqiIsUS ? 300 : 100;
+    int fill = weather.aqi >= maxAqi ? bw - 2 : (weather.aqi * (bw - 2)) / maxAqi;
+    display.drawRect(bx, by, bw, 6, SSD1306_WHITE);
+    if (fill > 0) display.fillRect(bx + 1, by + 1, fill, 4, SSD1306_WHITE);
+    displayFooter(aqiLevel(weather.aqi));
   }
   if (!inTransition) display.display();
 }

@@ -49,6 +49,13 @@ struct Config {
   uint8_t display_orientation = 2;  // 0=0°, 1=90°, 2=180°, 3=270°
 };
 
+constexpr uint16_t IQAIR_SETTINGS_ADDR = 320;
+constexpr uint32_t IQAIR_SETTINGS_MAGIC = 0x49514131; // IQA1
+struct IqairSettings {
+  uint32_t magic = IQAIR_SETTINGS_MAGIC;
+  char api_key[44] = "";
+};
+
 // Independent, versioned EEPROM record; never extend the legacy Config layout.
 const uint16_t NIGHT_SETTINGS_ADDR = 416;
 const uint32_t NIGHT_SETTINGS_MAGIC = 0x4E495431; // NIT1
@@ -164,9 +171,9 @@ struct WeatherData {
   float windspeed = 0.0;
   float feelsLike = 0.0;
   float pressure = -1.0f; // surface pressure in hPa; <0 when unavailable
-  int aqi = -1; // European AQI; <0 when unavailable
+  int aqi = -1; // AQI (European or US when aqiIsUS is true); <0 when unavailable
   float pm25 = -1.0f, pm10 = -1.0f;
-  bool aqiStale = true;
+  bool aqiStale = true, aqiIsUS = false;
   bool comfortValid = false, isDay = true;
   int windDirection = -1;
   uint32_t sourceEpoch = 0;

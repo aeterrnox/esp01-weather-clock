@@ -24,10 +24,6 @@ void ICACHE_FLASH_ATTR serveWebUI() {
                 reinterpret_cast<const char*>(WEB_PAGE), sizeof(WEB_PAGE));
 }
 
-void ICACHE_FLASH_ATTR handleRoot() { serveWebUI(); }
-void ICACHE_FLASH_ATTR handleConfig() { serveWebUI(); }
-void ICACHE_FLASH_ATTR handleDebug() { serveWebUI(); }
-
 void ICACHE_FLASH_ATTR handleTestNTP() {
   ntpRetry.reset();
   sendNTPRequestAsync();
@@ -48,23 +44,25 @@ static bool ICACHE_FLASH_ATTR applySettings(JsonObjectConst values, bool& restar
   Config next = config;
   NightSettings nextNight = nightSettings;
   FeatureSettings nextFeatures = featureSettings;
+  IqairSettings nextIqair = iqairSettings;
   const char* error = nullptr;
   if (!updateSettings(next, values, error) || !updateNightSettings(nextNight, values, error) ||
-      !updateFeatureSettings(nextFeatures, values, error)) {
+      !updateFeatureSettings(nextFeatures, values, error) || !updateIqairSettings(nextIqair, values, error)) {
     server.send(400, "text/plain", error);
     return false;
   }
   restart = strcmp(next.ssid, config.ssid) || strcmp(next.password, config.password) ||
     strcmp(next.hostname, config.hostname) || strcmp(next.ntp_server, config.ntp_server);
   bool weatherChanged = next.latitude != config.latitude || next.longitude != config.longitude ||
-    next.weather_enabled != config.weather_enabled;
-  if (!saveSettings(next, nextNight, &nextFeatures)) {
+    next.weather_enabled != config.weather_enabled || strcmp(nextIqair.api_key, iqairSettings.api_key) != 0;
+  if (!saveSettings(next, nextNight, &nextFeatures, &nextIqair)) {
     server.send(500, "text/plain; charset=utf-8", F("Ошибка сохранения"));
     return false;
   }
   config = next;
   nightSettings = nextNight;
   featureSettings = nextFeatures;
+  iqairSettings = nextIqair;
   if (!featureSettings.external_enabled) externalCard = ExternalCard();
   applyDisplaySettings();
   if (weatherChanged) resetWeather();
@@ -75,7 +73,7 @@ static bool ICACHE_FLASH_ATTR applySettings(JsonObjectConst values, bool& restar
 void ICACHE_FLASH_ATTR handleConfigSave() {
   JsonDocument doc;
   for (int i = 0; i < server.args(); ++i) doc[server.argName(i)] = server.arg(i);
-  if (doc.overflowed()) { server.send(413, "text/plain; charset=utf-8", F("Слишком большой объём настроек")); return; }
+  if (doc.overflowed()) { server.send(413, "text/plain", F("Too large")); return; }
   bool restart;
   if (!applySettings(doc.as<JsonObjectConst>(), restart)) return;
   server.send(200, "text/html; charset=utf-8", restart
@@ -155,6 +153,7 @@ void ICACHE_FLASH_ATTR handleAPIStatus() {
   weatherInfo["pm25"] = weather.pm25;
   weatherInfo["pm10"] = weather.pm10;
   weatherInfo["aqi_stale"] = weather.aqiStale;
+  weatherInfo["aqi_us"] = weather.aqiIsUS;
   for (uint8_t i = 0; i < forecast.count; ++i) {
     JsonObject hour = forecastInfo["hours"].add<JsonObject>();
     hour["epoch"] = forecast.hours[i].epoch;
@@ -245,6 +244,7 @@ void ICACHE_FLASH_ATTR handleAPIConfigExport() {
   exportSettings(config, doc);
   exportNightSettings(nightSettings, doc);
   exportFeatureSettings(featureSettings, doc);
+  exportIqairSettings(iqairSettings, doc);
   server.sendHeader("Content-Disposition", "attachment; filename=clock-config.json");
   sendJSON(doc);
 }
@@ -255,7 +255,7 @@ static bool ICACHE_FLASH_ATTR readObject(JsonDocument& doc, size_t limit) {
   // instantiation in flash. ArduinoJson 7 copies strings into the document.
   if (!server.hasArg("plain") || body.length() > limit ||
       deserializeJson(doc, body.c_str(), DeserializationOption::NestingLimit(2)) || !doc.is<JsonObject>()) {
-    server.send(400, "text/plain", F("Invalid or oversized JSON object")); return false;
+    server.send(400, "text/plain", F("Bad JSON")); return false;
   }
   return true;
 }
@@ -278,7 +278,7 @@ static void ICACHE_FLASH_ATTR handleExternalCard() {
   static bool accepted = false;
   static uint32_t lastAccepted = 0;
   if (accepted && uint32_t(millis() - lastAccepted) < 1000) {
-    server.send(429, "text/plain", F("Send at most one card per second")); return;
+    server.send(429, "text/plain", F("Too fast")); return;
   }
   const char* error = nullptr;
   if (!updateExternalCard(externalCard, doc.as<JsonObjectConst>(), millis(), error)) {
@@ -347,9 +347,9 @@ void ICACHE_FLASH_ATTR handleI2CScan() {
   scan["count"] = deviceCount;
   JsonObject test = scan["oled_test"].to<JsonObject>();
   Wire.beginTransmission(0x3C);
-  test["0x3C"] = Wire.endTransmission() == 0 ? "FOUND" : "not found";
+  test["0x3C"] = Wire.endTransmission() == 0 ? "FOUND" : "no";
   Wire.beginTransmission(0x3D);
-  test["0x3D"] = Wire.endTransmission() == 0 ? "FOUND" : "not found";
+  test["0x3D"] = Wire.endTransmission() == 0 ? "FOUND" : "no";
   sendJSON(doc);
 }
 
@@ -358,14 +358,14 @@ void ICACHE_FLASH_ATTR setupWebServer() {
   setupWebUpdate();
   setupLanguageRoutes();
 
-  server.on("/", HTTP_GET, handleRoot);
-  server.on("/config", HTTP_GET, handleConfig);
+  server.on("/", HTTP_GET, serveWebUI);
+  server.on("/config", HTTP_GET, serveWebUI);
   server.on("/config", HTTP_POST, handleConfigSave);
   server.on("/maintenance/pin", HTTP_POST, handleShowMaintenancePIN);
   server.on("/api/maintenance/verify", HTTP_POST, []() {
     if (requireMaintenanceAuth()) server.send(200, "application/json", F("{\"status\":\"ok\"}"));
   });
-  server.on("/debug", HTTP_GET, handleDebug);
+  server.on("/debug", HTTP_GET, serveWebUI);
   server.on("/test-ntp", HTTP_GET, handleTestNTP);
   server.on("/test-display", HTTP_GET, handleTestDisplay);
   server.on("/api/time", HTTP_GET, handleAPITime);

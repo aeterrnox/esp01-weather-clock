@@ -85,6 +85,7 @@ bool internetConnected = false;
 WeatherData weather;
 SunTimes sunTimes;
 FeatureSettings featureSettings;
+IqairSettings iqairSettings;
 ForecastData forecast;
 ExternalCard externalCard;
 bool displayPaused = false;
@@ -205,6 +206,7 @@ void setup() {
   loadConfig();
   loadNightSettings();
   loadFeatureSettings();
+  loadIqairSettings();
   loadLanguagePack();
   applyDisplaySettings();
   showStartupAnimation();

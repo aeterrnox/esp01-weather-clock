@@ -107,10 +107,13 @@
     const parts = [];
     if (weather.enabled && Number.isFinite(weather.aqi) && weather.aqi >= 0) {
       const aqi = Math.round(weather.aqi);
-      const lvl = t(aqiLevels[aqi < 20 ? 0 : aqi < 40 ? 1 : aqi < 60 ? 2 : aqi < 80 ? 3 : aqi < 100 ? 4 : 5]);
-      const pm25 = Number.isFinite(weather.pm25) && weather.pm25 >= 0 ? Math.round(weather.pm25) : '—';
-      const pm10 = Number.isFinite(weather.pm10) && weather.pm10 >= 0 ? Math.round(weather.pm10) : '—';
-      parts.push(`${t('Воздух')}: AQI ${aqi} (${lvl}) · PM2.5 ${pm25} · PM10 ${pm10} ${t('мкг/м³')}`);
+      const thr = weather.aqi_us ? [51, 101, 151, 201, 301] : [20, 40, 60, 80, 100];
+      const lvl = t(aqiLevels[thr.filter(v => aqi >= v).length]);
+      const pm25 = Number.isFinite(weather.pm25) && weather.pm25 >= 0 ? Math.round(weather.pm25) : null;
+      const pm10 = Number.isFinite(weather.pm10) && weather.pm10 >= 0 ? Math.round(weather.pm10) : null;
+      parts.push(weather.aqi_us
+        ? `${t('Воздух')}: US AQI ${aqi} (${lvl})${pm25 !== null ? ` · PM2.5 ~${pm25} ${t('мкг/м³')}` : ''} · IQAir`
+        : `${t('Воздух')}: AQI ${aqi} (${lvl}) · PM2.5 ${pm25 ?? '—'} · PM10 ${pm10 ?? '—'} ${t('мкг/м³')}`);
     }
     if (state.time.ntp_synced) {
       const age = ((state.time.epoch - 947182440) % 2551442.877 + 2551442.877) % 2551442.877;

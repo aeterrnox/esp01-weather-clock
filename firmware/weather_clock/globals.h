@@ -17,6 +17,7 @@
 extern Config config;
 extern NightSettings nightSettings;
 extern FeatureSettings featureSettings;
+extern IqairSettings iqairSettings;
 extern ForecastData forecast;
 extern ExternalCard externalCard;
 extern bool displayPaused;

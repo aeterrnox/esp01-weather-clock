@@ -17,11 +17,13 @@ void ICACHE_FLASH_ATTR loadNightSettings() {
   nightSettings = saved;
 }
 
-bool ICACHE_FLASH_ATTR saveSettings(const Config& next, const NightSettings& night, const FeatureSettings* features) {
+bool ICACHE_FLASH_ATTR saveSettings(const Config& next, const NightSettings& night, const FeatureSettings* features,
+                                      const IqairSettings* iqair) {
   EEPROM.begin(512);
   EEPROM.put(0, next);
   EEPROM.put(NIGHT_SETTINGS_ADDR, night);
   if (features) EEPROM.put(FEATURE_SETTINGS_ADDR, *features);
+  if (iqair) EEPROM.put(IQAIR_SETTINGS_ADDR, *iqair);
   // end() commits once, releases the buffer and reports the actual result.
   return EEPROM.end();
 }
@@ -44,6 +46,15 @@ void ICACHE_FLASH_ATTR loadFeatureSettings() {
   // A language added by newer firmware must not discard every other feature setting.
   if (saved.language >= LANGUAGE_COUNT) saved.language = 0;
   featureSettings = valid ? saved : FeatureSettings();
+}
+
+void ICACHE_FLASH_ATTR loadIqairSettings() {
+  static_assert(sizeof(Config) <= IQAIR_SETTINGS_ADDR, "Config overlaps IQAir settings");
+  static_assert(IQAIR_SETTINGS_ADDR + sizeof(IqairSettings) <= 384, "IQAir overlaps maintenance");
+  IqairSettings saved;
+  EEPROM.begin(512); EEPROM.get(IQAIR_SETTINGS_ADDR, saved); EEPROM.end();
+  saved.api_key[sizeof(saved.api_key) - 1] = '\0';
+  iqairSettings = saved.magic == IQAIR_SETTINGS_MAGIC ? saved : IqairSettings();
 }
 
 bool ICACHE_FLASH_ATTR isNightModeActive() {
