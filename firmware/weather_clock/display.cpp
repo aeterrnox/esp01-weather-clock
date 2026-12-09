@@ -451,7 +451,9 @@ static void ICACHE_FLASH_ATTR displayExtra(uint8_t mode) {
     if (phase1000 > 999) phase1000 = 999;
     int cos1000 = moonCos1000(phase1000);
     int illum = (1000 - cos1000 + 10) / 20;
-    char pct[8], dayTxt[24];
+    if (illum < 0) illum = 0;
+    if (illum > 100) illum = 100;
+    char pct[16], dayTxt[24];
     snprintf(pct, sizeof(pct), "%d%%", illum);
     snprintf(dayTxt, sizeof(dayTxt), "%s %d/29", oledStr(OS_DAY), int(age / 86400UL) + 1);
     displayText(oledStr(OS_MOON_HDR), 0, portrait ? 16 : 14);
