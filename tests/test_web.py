@@ -105,7 +105,7 @@ with sync_playwright() as p:
     page.locator('#settings-fields:not([disabled])').wait_for()
     page.locator('#iqair-key').fill('test-iqair-key')
     page.locator('#save-settings').click()
-    page.locator('#settings-result').filter(has_text='Настройки сохранены').wait_for()
+    page.locator('#settings-result').filter(has_text='Сохранено.').wait_for()
     assert updates[-1].get('iqair_key') == 'test-iqair-key'
 
     lang_pack.update(name='English', web={'Состояние устройства': 'Device status', 'Настройки': 'Settings'})
