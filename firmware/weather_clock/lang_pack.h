@@ -19,7 +19,7 @@ enum OledStrId : uint8_t {
   OLED_STR_COUNT
 };
 
-#ifdef HOST_DISPLAY_TEST
+#ifndef ESP8266
 inline const char* oledStr(OledStrId id) {
   static const char* const defaults[OLED_STR_COUNT] = {
     "Вс","Пн","Вт","Ср","Чт","Пт","Сб",
